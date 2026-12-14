@@ -85,7 +85,28 @@ h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}
 .recall{border:1px dashed var(--accent);border-radius:8px;padding:12px}
 .answer{margin-top:8px;display:none}.answer.show{display:block}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
-@media(max-width:720px){.two{grid-template-columns:1fr}}
+button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+@media(max-width:720px){
+  body{font-size:16px;line-height:1.6}
+  header{position:relative;padding:10px 12px;gap:8px}
+  header h1{flex:1 1 100%;font-size:17px;margin:0}
+  header .stats{flex:1 1 100%;gap:6px}
+  header .spacer{display:none}
+  #weekSel{min-height:44px}
+  #search{width:100%!important;flex:1 1 100%;min-height:44px}
+  header>button{flex:1 1 calc(50% - 8px);min-height:44px}
+  nav{position:sticky;top:0;z-index:10;flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;padding:6px 12px;gap:2px;scrollbar-width:none}
+  nav::-webkit-scrollbar{display:none}
+  nav button{flex:0 0 auto;min-height:44px;white-space:nowrap}
+  main{padding:14px 12px}
+  .two,.grid,.pillars,.howto,.cards3,.calcs{grid-template-columns:1fr}
+  .panel,.modal{padding:14px}
+  .overlay{padding:max(8px,env(safe-area-inset-top)) 8px max(8px,env(safe-area-inset-bottom))}
+  .modal{max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);overflow:auto}
+  textarea{min-height:100px}
+  .ratebar{gap:6px}
+  .ratebar button{padding:9px 5px}
+}
 .linkchip{display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border-radius:999px;border:1px solid var(--pc);color:var(--text);background:none;font-size:13px}
 .confbtns button{min-width:36px}
 .confbtns button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
