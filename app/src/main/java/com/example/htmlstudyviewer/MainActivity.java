@@ -41,12 +41,16 @@ public class MainActivity extends AppCompatActivity {
 
     private WebView webView;
     private LinearLayout welcome;
+    private LinearLayout readingControls;
     private TextView status;
+    private TextView zoomLabel;
     private ProgressBar progress;
     private Uri treeUri;
+    private int textZoom;
 
     @Override public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        textZoom = getPreferences(MODE_PRIVATE).getInt("text_zoom", 100);
         buildShell();
         configureWebView();
         String saved = getPreferences(MODE_PRIVATE).getString(TREE_URI, null);
@@ -88,6 +92,34 @@ public class MainActivity extends AppCompatActivity {
 
         webView = new WebView(this);
         root.addView(webView, new LinearLayout.LayoutParams(-1, 0, 1));
+        readingControls = new LinearLayout(this);
+        readingControls.setGravity(Gravity.CENTER_VERTICAL);
+        readingControls.setPadding(dp(12), dp(4), dp(12), dp(4));
+        readingControls.setBackgroundColor(Color.rgb(23, 40, 63));
+        TextView readingLabel = new TextView(this);
+        readingLabel.setText("Reading size");
+        readingLabel.setTextColor(Color.WHITE);
+        readingLabel.setTextSize(14);
+        readingControls.addView(readingLabel, new LinearLayout.LayoutParams(0, -2, 1));
+        Button zoomOut = new Button(this);
+        zoomOut.setText("A−");
+        zoomOut.setContentDescription("Decrease reading text size");
+        zoomOut.setOnClickListener(v -> changeTextZoom(-10));
+        readingControls.addView(zoomOut);
+        zoomLabel = new TextView(this);
+        zoomLabel.setTextColor(Color.WHITE);
+        zoomLabel.setTextSize(13);
+        zoomLabel.setGravity(Gravity.CENTER);
+        zoomLabel.setMinWidth(dp(56));
+        readingControls.addView(zoomLabel);
+        Button zoomIn = new Button(this);
+        zoomIn.setText("A+");
+        zoomIn.setContentDescription("Increase reading text size");
+        zoomIn.setOnClickListener(v -> changeTextZoom(10));
+        readingControls.addView(zoomIn);
+        updateZoomLabel();
+        readingControls.setVisibility(View.GONE);
+        root.addView(readingControls, new LinearLayout.LayoutParams(-1, -2));
         welcome = buildWelcome();
         root.addView(welcome, new LinearLayout.LayoutParams(-1, 0, 1));
         setContentView(root);
@@ -127,6 +159,7 @@ public class MainActivity extends AppCompatActivity {
         s.setAllowContentAccess(false);
         s.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
         s.setDefaultTextEncodingName("UTF-8");
+        s.setTextZoom(textZoom);
         CookieManager.getInstance().setAcceptCookie(true);
         webView.setBackgroundColor(Color.rgb(15,20,25));
         webView.setWebViewClient(new WebViewClient() {
@@ -228,6 +261,7 @@ public class MainActivity extends AppCompatActivity {
 
     private void loadStudyPage() {
         welcome.setVisibility(View.GONE); webView.setVisibility(View.VISIBLE);
+        readingControls.setVisibility(View.VISIBLE);
         DocumentFile root = DocumentFile.fromTreeUri(this, treeUri);
         status.setText("LOADING  •  " + (root != null ? root.getName() : "Study project"));
         webView.loadUrl(HOST + "index.html");
@@ -235,7 +269,19 @@ public class MainActivity extends AppCompatActivity {
 
     private void showWelcome() {
         webView.setVisibility(View.GONE); welcome.setVisibility(View.VISIBLE);
+        readingControls.setVisibility(View.GONE);
         status.setText("READY  •  Choose a local study folder");
+    }
+
+    private void changeTextZoom(int delta) {
+        textZoom = Math.max(80, Math.min(160, textZoom + delta));
+        webView.getSettings().setTextZoom(textZoom);
+        getPreferences(MODE_PRIVATE).edit().putInt("text_zoom", textZoom).apply();
+        updateZoomLabel();
+    }
+
+    private void updateZoomLabel() {
+        if (zoomLabel != null) zoomLabel.setText(textZoom + "%");
     }
 
     @Override public void onBackPressed() {
