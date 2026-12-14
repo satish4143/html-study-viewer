@@ -1,0 +1,800 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Inference Revision Hub</title>
+<style>
+:root{--bg:#0f1419;--panel:#161d25;--panel2:#1e2731;--text:#e6edf3;--muted:#8b98a5;--border:#2a3642;--accent:#4f9cf9;--warn:#f2994a;--ok:#27ae60;--shadow:0 6px 24px rgba(0,0,0,.35)}
+[data-theme=light]{--bg:#f5f7fa;--panel:#fff;--panel2:#eef2f6;--text:#1f2328;--muted:#5b6672;--border:#d6dde4;--accent:#0969da;--shadow:0 6px 24px rgba(0,0,0,.08)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font:15px/1.5 "Segoe UI",system-ui,-apple-system,sans-serif}
+button,select,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer;background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 12px}
+button:hover{border-color:var(--accent)}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+input,select,textarea{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:6px 10px}
+pre,code,.mono{font-family:Consolas,"Cascadia Code",ui-monospace,monospace}
+header{position:sticky;top:0;z-index:5;background:var(--panel);border-bottom:1px solid var(--border);padding:10px 20px;display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+header h1{font-size:18px;margin:0 12px 0 0;white-space:nowrap}
+.stats{display:flex;gap:8px;flex-wrap:wrap}
+.stat{background:var(--panel2);border:1px solid var(--border);border-radius:999px;padding:2px 10px;font-size:13px;color:var(--muted)}
+.stat b{color:var(--text)}
+.spacer{flex:1}
+nav{display:flex;gap:4px;padding:8px 20px;background:var(--panel);border-bottom:1px solid var(--border);flex-wrap:wrap}
+nav button{border:none;background:none;border-radius:8px;padding:8px 14px;color:var(--muted)}
+nav button.active{background:var(--panel2);color:var(--text);font-weight:600}
+main{padding:20px;max-width:1400px;margin:0 auto}
+.tab{display:none}.tab.active{display:block}
+.muted{color:var(--muted)}
+.panel{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:16px}
+h2{font-size:20px;margin:0 0 12px}h3{font-size:16px;margin:0 0 8px}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+/* map */
+#mapSvg{width:100%;height:auto;background:var(--panel);border:1px solid var(--border);border-radius:12px}
+#mapSvg .node{cursor:pointer}
+#mapSvg .node rect{transition:all .15s}
+#mapSvg .node:hover rect{stroke-width:3}
+#mapSvg text{fill:var(--text);font-family:inherit}
+#mapSvg .sub{fill:var(--muted);font-size:12px}
+.pillars{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:12px;margin-top:16px}
+.ptile{background:var(--panel);border:1px solid var(--border);border-left:5px solid var(--pc);border-radius:10px;padding:12px;cursor:pointer}
+.ptile:hover{box-shadow:var(--shadow)}
+.bar{height:6px;background:var(--panel2);border-radius:4px;overflow:hidden;margin-top:8px;display:flex}
+.bar span{display:block;height:100%}
+.howto{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px;margin-top:16px}
+.howto .panel b{display:block;margin-bottom:4px}
+/* topics */
+.filters{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:16px}
+.chip{border-radius:999px;padding:4px 12px;font-size:13px;border:1px solid var(--border);background:var(--panel)}
+.chip.active{background:var(--pc,var(--accent));border-color:var(--pc,var(--accent));color:#111;font-weight:600}
+.dot{display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--pc);margin-right:6px}
+.group{margin-bottom:24px}
+.group h3{display:flex;align-items:center;gap:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px}
+.card{background:var(--panel);border:1px solid var(--border);border-top:4px solid var(--pc);border-radius:10px;padding:12px;cursor:pointer;position:relative}
+.card:hover{box-shadow:var(--shadow);transform:translateY(-1px)}
+.card.future{opacity:.5}
+.card.lvl{border-left:4px solid var(--lc)}
+.lvlpill{display:inline-block;border-radius:999px;padding:0 7px;margin-left:6px;font-size:11px;font-weight:700;color:#111;background:var(--lc)}
+.levels{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.levels .chip.active{background:var(--lc);border-color:var(--lc)}
+.lvlinfo{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin-bottom:16px}
+.lvlinfo div{border-left:4px solid var(--lc);background:var(--panel);border-radius:8px;padding:8px 10px;font-size:13px}
+.card .top{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.code{font-weight:700;color:var(--pc);font-family:Consolas,monospace;font-size:14px}
+.card .title{font-weight:600;margin:4px 0}
+.card .hook{font-size:13px;color:var(--muted)}
+.badge{font-size:11px;padding:1px 7px;border-radius:999px;border:1px solid var(--border);margin-left:4px}
+.badge.due{border-color:var(--warn);color:var(--warn)}
+.badge.ok{border-color:var(--ok);color:var(--ok)}
+.conf{letter-spacing:1px;font-size:11px}
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.55);display:none;z-index:20;align-items:flex-start;justify-content:center;overflow:auto;padding:30px 12px}
+.overlay.open{display:flex}
+.modal{background:var(--panel);border:1px solid var(--border);border-top:6px solid var(--pc);border-radius:14px;max-width:900px;width:100%;padding:22px;box-shadow:var(--shadow)}
+.modal .head{display:flex;gap:12px;align-items:baseline;flex-wrap:wrap}
+.modal .head .code{font-size:22px}
+.modal .head h2{margin:0}
+.hookbig{font-size:19px;font-weight:600;margin:14px 0;padding:12px 14px;border-left:4px solid var(--pc);background:var(--panel2);border-radius:6px}
+.sec{margin:14px 0}
+.sec .lbl{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin-bottom:4px}
+.sec pre{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:12px;overflow:auto;margin:0;white-space:pre;line-height:1.35}
+.formula{background:var(--panel2);border:1px solid var(--border);border-radius:8px;padding:10px 12px;font-family:Consolas,monospace;white-space:pre-wrap}
+.pitfall{border:1px solid var(--warn);background:rgba(242,153,74,.08);border-radius:8px;padding:10px 12px}
+.recall{border:1px dashed var(--accent);border-radius:8px;padding:12px}
+.answer{margin-top:8px;display:none}.answer.show{display:block}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+@media(max-width:720px){.two{grid-template-columns:1fr}}
+.linkchip{display:inline-block;margin:2px 4px 2px 0;padding:2px 9px;border-radius:999px;border:1px solid var(--pc);color:var(--text);background:none;font-size:13px}
+.confbtns button{min-width:36px}
+.confbtns button.sel{background:var(--accent);color:#fff;border-color:var(--accent)}
+textarea{width:100%;min-height:80px;resize:vertical}
+.mfoot{display:flex;justify-content:space-between;margin-top:16px;gap:8px;flex-wrap:wrap}
+/* review */
+.flash{max-width:760px;margin:0 auto}
+.flash .front{font-size:20px;font-weight:600;margin:12px 0}
+.ratebar{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:16px}
+.ratebar button{padding:10px}
+.ratebar small{display:block;color:var(--muted)}
+.cards3{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px}
+/* formulas */
+table{border-collapse:collapse;width:100%}
+td,th{border-bottom:1px solid var(--border);padding:8px;text-align:left;vertical-align:top}
+.hideval td.v{color:transparent;background:var(--panel2);cursor:pointer;border-radius:4px}
+.hideval td.v.shown{color:var(--text);background:none}
+.calcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:12px;margin-top:16px}
+.calc label{display:flex;justify-content:space-between;gap:8px;margin:4px 0;font-size:14px}
+.calc input,.calc select{width:130px}
+.calc .out{margin-top:8px;background:var(--panel2);border-radius:8px;padding:8px 10px;font-family:Consolas,monospace;font-size:13px;white-space:pre-wrap}
+/* timeline */
+.wk{display:grid;grid-template-columns:70px 130px 1fr 40px;gap:10px;align-items:center;padding:10px;border-bottom:1px solid var(--border)}
+.wk.current{background:var(--panel2);border-left:4px solid var(--accent)}
+.wk.past{opacity:.75}
+.stagehdr{margin:18px 0 6px;font-weight:700}
+.ck{font-size:11px;background:var(--accent);color:#fff;border-radius:6px;padding:1px 6px;margin-left:6px}
+#printArea{display:none}
+@media print{
+  header,nav,main,.overlay{display:none!important}
+  #printArea{display:block;color:#000;font:11px/1.35 "Segoe UI",sans-serif}
+  #printArea .pc{break-inside:avoid;border:1px solid #999;border-left:4px solid var(--pc);padding:4px 6px;margin:0 0 4px}
+  #printArea .pc pre{font-size:10px;margin:2px 0;white-space:pre-wrap}
+  #printArea h2{font-size:14px;margin:8px 0 4px}
+  #printArea .cols{column-count:2;column-gap:10px}
+}
+.kbd{border:1px solid var(--border);border-bottom-width:2px;border-radius:4px;padding:0 5px;font-size:12px;font-family:Consolas,monospace}
+</style>
+</head>
+<body>
+<header>
+  <h1>🧠 Inference Revision Hub</h1>
+  <div class="stats" id="stats"></div>
+  <div class="spacer"></div>
+  <label class="muted" for="weekSel">I'm in</label>
+  <select id="weekSel" title="Topics up to this week count as covered"></select>
+  <input id="search" placeholder="Search topics…  ( / )" style="width:200px">
+  <button id="printBtn" title="Print a cheat sheet of covered topics">🖨 Cheat sheet</button>
+  <button id="exportBtn" title="Download progress backup">⬇ Backup</button>
+  <button id="importBtn" title="Restore progress backup">⬆ Restore</button>
+  <input type="file" id="importFile" accept="application/json" hidden>
+  <button id="themeBtn" title="Toggle theme">🌓</button>
+</header>
+<nav id="tabs">
+  <button data-tab="map" class="active">🗺 Big picture</button>
+<button data-tab="learn">🎓 Learn</button>
+  <button data-tab="flow">▶ Walkthrough</button>
+  <button data-tab="think">🧠 Think</button>
+  <button data-tab="dmethod">🏗 Design method</button>
+  <button data-tab="dstudio">🛠 Design studio</button>
+  <button data-tab="topics">📚 Topics</button>
+  <button data-tab="review">🔁 Review</button>
+  <button data-tab="formulas">🧮 Numbers & calculators</button>
+  <button data-tab="timeline">📅 Timeline</button>
+</nav>
+<main>
+  <section id="tab-map" class="tab active"></section>
+<section id="tab-learn" class="tab"></section>
+  <section id="tab-flow" class="tab"></section>
+  <section id="tab-think" class="tab"></section>
+  <section id="tab-dmethod" class="tab"></section>
+  <section id="tab-dstudio" class="tab"></section>
+  <section id="tab-topics" class="tab"></section>
+  <section id="tab-review" class="tab"></section>
+  <section id="tab-formulas" class="tab"></section>
+  <section id="tab-timeline" class="tab"></section>
+</main>
+<div class="overlay" id="overlay"><div class="modal" id="modal"></div></div>
+<div id="printArea"></div>
+
+<script src="topics.js"></script>
+<script>
+(function () {
+  "use strict";
+  const PLAN = window.PLAN, PILLARS = window.PILLARS, TOPICS = window.TOPICS, SCHEDULE = window.SCHEDULE, NUMBERS = window.NUMBERS;
+  const byCode = Object.fromEntries(TOPICS.map(t => [t.code, t]));
+  const pillarOf = Object.fromEntries(PILLARS.map(p => [p.id, p]));
+  const usedBy = {};
+  TOPICS.forEach(t => (t.prereq || []).forEach(p => (usedBy[p] = usedBy[p] || []).push(t.code)));
+  const KEY = "inferenceRevisionHub.v1";
+  const LADDER = [1, 3, 7, 21, 60, 120];
+
+  // ── state ─────────────────────────────────────────────
+  let state = load();
+  function load() {
+    let s = {};
+    try { s = JSON.parse(localStorage.getItem(KEY) || "{}"); } catch (e) { s = {}; }
+    return Object.assign({ week: null, theme: "dark", cards: {}, weeksDone: {}, onlyCovered: false, pillar: "ALL", level: 2 }, s);
+  }
+  function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { /* storage unavailable */ } }
+
+  // ── dates ─────────────────────────────────────────────
+  const ymd = d => d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+  const today = () => ymd(new Date());
+  const parse = s => new Date(s + "T00:00:00");
+  function addDays(n, from) { const d = from ? parse(from) : parse(today()); d.setDate(d.getDate() + n); return ymd(d); }
+  const weekStart = w => addDays((w - 1) * 7, PLAN.start);
+  const fmt = s => parse(s).toLocaleDateString(undefined, { day: "numeric", month: "short" });
+  function autoWeek() {
+    const days = Math.round((parse(today()) - parse(PLAN.start)) / 86400000);
+    if (days < 0) return 0;
+    return Math.min(PLAN.weeks, Math.floor(days / 7) + 1);
+  }
+  const curWeek = () => (state.week == null ? autoWeek() : state.week);
+
+  // ── card status ───────────────────────────────────────
+  const cardOf = code => state.cards[code] || {};
+  const covered = t => t.week <= curWeek() || !!cardOf(t.code).learned;
+  const isNew = t => covered(t) && !cardOf(t.code).reviews;
+  const isDue = t => covered(t) && (!cardOf(t.code).due || cardOf(t.code).due <= today());
+  const isMastered = t => (cardOf(t.code).step || 0) >= 3;
+  function setCard(code, patch) { state.cards[code] = Object.assign({}, cardOf(code), patch); save(); }
+
+  function nextStep(code, grade) {
+    const c = cardOf(code);
+    let step = c.step == null ? -1 : c.step;
+    if (grade === 0) step = 0;
+    else if (grade === 1) step = Math.max(0, step);
+    else if (grade === 2) step = step + 1;
+    else step = step + 2;
+    return Math.max(0, Math.min(LADDER.length - 1, step));
+  }
+  function rate(code, grade) {
+    const step = nextStep(code, grade);
+    const c = cardOf(code);
+    setCard(code, { step, due: addDays(LADDER[step]), last: today(), conf: [1, 2, 4, 5][grade], reviews: (c.reviews || 0) + 1 });
+  }
+
+  // ── DOM helper ────────────────────────────────────────
+  function el(tag, props, ...kids) {
+    const e = document.createElement(tag);
+    if (props) for (const [k, v] of Object.entries(props)) {
+      if (v == null || v === false) continue;
+      if (k === "class") e.className = v;
+      else if (k === "style") e.style.cssText = v;
+      else if (k === "text") e.textContent = v;
+      else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+      else e.setAttribute(k, v);
+    }
+    for (const k of kids.flat()) {
+      if (k == null || k === false) continue;
+      e.append(k.nodeType ? k : document.createTextNode(String(k)));
+    }
+    return e;
+  }
+  const pc = t => "--pc:" + pillarOf[t.pillar].color;
+  const confDots = n => el("span", { class: "conf", title: "confidence " + (n || 0) + "/5" }, "●".repeat(n || 0) + "○".repeat(5 - (n || 0)));
+
+  // ── header ────────────────────────────────────────────
+  const weekSel = document.getElementById("weekSel");
+  function buildWeekSel() {
+    weekSel.innerHTML = "";
+    weekSel.append(el("option", { value: "auto" }, "Auto · week " + autoWeek()));
+    for (let w = 0; w <= PLAN.weeks; w++) weekSel.append(el("option", { value: String(w) }, w === 0 ? "Not started" : "Week " + w + " (" + fmt(weekStart(w)) + ")"));
+    weekSel.value = state.week == null ? "auto" : String(state.week);
+  }
+  weekSel.addEventListener("change", () => { state.week = weekSel.value === "auto" ? null : Number(weekSel.value); save(); renderAll(); });
+
+  function renderStats() {
+    const cov = TOPICS.filter(covered);
+    const s = document.getElementById("stats");
+    s.innerHTML = "";
+    const add = (label, val, title) => s.append(el("span", { class: "stat", title }, label + " ", el("b", null, val)));
+    add("Week", curWeek() + "/" + PLAN.weeks);
+    add("Covered", cov.length + "/" + TOPICS.length, "Topics taught up to the selected week");
+    add("Due", cov.filter(isDue).length, "Covered topics due for review today");
+    add("Mastered", TOPICS.filter(isMastered).length, "Reviewed successfully 3+ times in a row");
+  }
+
+  document.getElementById("themeBtn").onclick = () => { state.theme = state.theme === "dark" ? "light" : "dark"; save(); applyTheme(); };
+  function applyTheme() { document.documentElement.dataset.theme = state.theme; }
+
+  const search = document.getElementById("search");
+  search.addEventListener("input", () => { showTab("topics"); renderTopics(); });
+
+  document.getElementById("exportBtn").onclick = () => {
+    const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+    const a = el("a", { href: URL.createObjectURL(blob), download: "revision-progress-" + today() + ".json" });
+    document.body.append(a); a.click(); a.remove();
+  };
+  const importFile = document.getElementById("importFile");
+  document.getElementById("importBtn").onclick = () => importFile.click();
+  importFile.onchange = () => {
+    const f = importFile.files[0]; if (!f) return;
+    f.text().then(txt => {
+      try { state = Object.assign(load(), JSON.parse(txt)); save(); applyTheme(); buildWeekSel(); renderAll(); alert("Progress restored."); }
+      catch (e) { alert("Could not read that file."); }
+    });
+    importFile.value = "";
+  };
+  document.getElementById("printBtn").onclick = () => { buildPrint(); window.print(); };
+
+  // ── tabs ──────────────────────────────────────────────
+  const tabs = document.getElementById("tabs");
+  let activeTab = "map";
+  tabs.addEventListener("click", e => { const b = e.target.closest("button"); if (b) showTab(b.dataset.tab); });
+  function showTab(name) {
+    activeTab = name;
+    tabs.querySelectorAll("button").forEach(b => b.classList.toggle("active", b.dataset.tab === name));
+    document.querySelectorAll(".tab").forEach(s => s.classList.toggle("active", s.id === "tab-" + name));
+    if (name === "map") renderMap();
+    else if (name === "topics") renderTopics();
+    else if (name === "timeline") renderTimeline();
+    renderStats();
+  }
+
+  // ── MAP ───────────────────────────────────────────────
+  const NODES = [
+    { x: 20, y: 15, w: 1060, h: 46, p: "P", label: "Production & economics", sub: "SLOs · observability · cost · capacity · rollout  (P1–P8)" },
+    { x: 20, y: 95, w: 145, h: 84, p: "A", label: "Workloads", sub: "chat · RAG · agents", sub2: "reasoning · multimodal" },
+    { x: 190, y: 95, w: 145, h: 84, p: "S", label: "API & streaming", sub: "S8 · SSE · cancel" },
+    { x: 360, y: 95, w: 145, h: 84, p: "D", label: "Router", sub: "D5 · KV-aware", sub2: "session affinity" },
+    { x: 530, y: 95, w: 165, h: 84, p: "S", label: "Scheduler", sub: "S1–S6 · batching", sub2: "token budget · admission" },
+    { x: 720, y: 95, w: 175, h: 84, p: "F", label: "Model forward",     sub: "F1–F6 · attention · FFN", sub2: "MoE F9 · F11–F14" },
+        { x: 920, y: 95, w: 160, h: 84, p: "F", label: "Sampler", sub: "F7 · logits → token", sub2: "S11 grammar · F8" },
+    { x: 530, y: 215, w: 165, h: 76, p: "M", label: "KV cache manager", sub: "M1–M7 · paged", sub2: "prefix · offload" },
+    { x: 720, y: 215, w: 175, h: 76, p: "K", label: "Kernels", sub: "K1–K8 · GEMM", sub2: "FlashAttention · fusion" },
+    { x: 920, y: 215, w: 160, h: 76, p: "Q", label: "Numerics", sub: "Q1–Q5 · FP8 / FP4", sub2: "quality checks" },
+    { x: 530, y: 325, w: 550, h: 56, p: "H", label: "GPU hardware & first principles", sub: "H1–H10 · roofline · bandwidth · warps · interconnect" },
+    { x: 20, y: 215, w: 315, h: 76, p: "X", label: "C++ craft (your edge)", sub: "X1–X7 · RAII · concurrency", sub2: "allocators · Python/PyTorch" },
+    { x: 360, y: 215, w: 145, h: 166, p: "E", label: "Edge", sub: "E1–E4 · Orin", sub2: "power · tiny memory" },
+    { x: 20, y: 325, w: 315, h: 56, p: "Q", label: "Quality gate", sub: "Q4 · evals before rollout" },
+    { x: 20, y: 412, w: 1060, h: 46, p: "D", label: "Distributed & disaggregated", sub: "TP / PP / EP / DP / CP · collectives · P/D split · autoscaling · failures  (D1–D9)" },
+    { x: 20, y: 482, w: 1060, h: 46, p: "O", label: "Ops & platform (where it all runs)", sub: "driver/CUDA stack · Docker GPU · Kubernetes · model delivery & cold start · CI perf gates · cloud GPUs  (O1–O6)" }
+  ];
+  const ARROWS = [
+    [165, 137, 190, 137], [335, 137, 360, 137], [505, 137, 530, 137], [695, 137, 720, 137], [895, 137, 920, 137],
+    [612, 179, 612, 215], [807, 179, 807, 215], [1000, 291, 1000, 325], [807, 291, 807, 325], [920, 253, 895, 253]
+  ];
+  function renderMap() {
+    const sec = document.getElementById("tab-map");
+    sec.innerHTML = "";
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("viewBox", "0 0 1100 540");
+    svg.id = "mapSvg";
+    const defs = document.createElementNS(ns, "defs");
+    defs.innerHTML = '<marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" fill="#8b98a5"/></marker>';
+    svg.append(defs);
+    ARROWS.forEach(([x1, y1, x2, y2]) => {
+      const l = document.createElementNS(ns, "line");
+      Object.entries({ x1, y1, x2, y2, stroke: "#8b98a5", "stroke-width": 2, "marker-end": "url(#arr)" }).forEach(([k, v]) => l.setAttribute(k, v));
+      svg.append(l);
+    });
+    const loop = document.createElementNS(ns, "path");
+    Object.entries({ d: "M1000,95 C1000,70 807,70 807,95", fill: "none", stroke: "#8b98a5", "stroke-width": 2, "stroke-dasharray": "5 4", "marker-end": "url(#arr)" }).forEach(([k, v]) => loop.setAttribute(k, v));
+    svg.append(loop);
+    const lt = document.createElementNS(ns, "text");
+    lt.setAttribute("x", 870); lt.setAttribute("y", 80); lt.setAttribute("class", "sub"); lt.textContent = "next token ↺";
+    svg.append(lt);
+    NODES.forEach(n => {
+      const p = pillarOf[n.p];
+      const g = document.createElementNS(ns, "g");
+      g.setAttribute("class", "node");
+      const r = document.createElementNS(ns, "rect");
+      Object.entries({ x: n.x, y: n.y, width: n.w, height: n.h, rx: 10, fill: p.color + "22", stroke: p.color, "stroke-width": 1.5 }).forEach(([k, v]) => r.setAttribute(k, v));
+      g.append(r);
+      const lines = [[n.label, "", 15, 700], [n.sub, "sub"], [n.sub2, "sub"]].filter(x => x[0]);
+      const lh = 17, top = n.y + n.h / 2 - ((lines.length - 1) * lh) / 2 + 5;
+      lines.forEach(([txt, cls, size, weight], i) => {
+        const t = document.createElementNS(ns, "text");
+        t.setAttribute("x", n.x + n.w / 2); t.setAttribute("y", top + i * lh); t.setAttribute("text-anchor", "middle");
+        if (cls) t.setAttribute("class", cls);
+        if (size) t.setAttribute("font-size", size);
+        if (weight) t.setAttribute("font-weight", weight);
+        t.textContent = txt;
+        g.append(t);
+      });
+      const tip = document.createElementNS(ns, "title"); tip.textContent = p.name + " — click to open topics"; g.append(tip);
+      g.addEventListener("click", () => openPillar(n.p));
+      svg.append(g);
+    });
+
+    sec.append(
+      el("h2", null, "The whole system on one page"),
+      el("p", { class: "muted" }, "Start every revision session here. Follow one request left → right, then go down a layer. Click any box to open that pillar's topics."),
+      svg
+    );
+
+    const tiles = el("div", { class: "pillars" });
+    PILLARS.forEach(p => {
+      const all = TOPICS.filter(t => t.pillar === p.id);
+      const cov = all.filter(covered), mas = all.filter(isMastered);
+      const pct = x => (all.length ? (100 * x) / all.length : 0) + "%";
+      tiles.append(el("div", { class: "ptile", style: "--pc:" + p.color, onclick: () => openPillar(p.id) },
+        el("div", { class: "row" }, el("span", { class: "code" }, p.id), el("b", null, p.name)),
+        el("div", { class: "muted", style: "font-size:13px" }, p.why),
+        el("div", { class: "bar" },
+          el("span", { style: "width:" + pct(mas.length) + ";background:" + p.color }),
+          el("span", { style: "width:" + pct(cov.length - mas.length) + ";background:" + p.color + "55" })),
+        el("div", { class: "muted", style: "font-size:12px;margin-top:4px" }, cov.length + "/" + all.length + " covered · " + mas.length + " mastered")));
+    });
+    sec.append(tiles);
+
+    sec.append(el("h3", { style: "margin-top:22px" }, "Coming back after a break? Do this, in order (≈ 60 min)"),
+      el("div", { class: "howto" },
+        el("div", { class: "panel" }, el("b", null, "1 · Map (5 min)"), "Play the ▶ Walkthrough once, then explain the diagram above out loud, left to right. Gaps you notice are your first topics. Anything that feels foreign: replay its 🎓 Learn lesson (frames only, ~10 min)."),
+        el("div", { class: "panel" }, el("b", null, "2 · Numbers (10 min)"), "Numbers tab → hide answers → recall all of them. Then play with two calculators."),
+        el("div", { class: "panel" }, el("b", null, "3 · Review (20 min)"), "Review tab → 'Due' or 'Weakest 10'. Answer before revealing; rate honestly."),
+        el("div", { class: "panel" }, el("b", null, "4 · Rebuild (10 min)"), "Open the weakest topic, check its prerequisites, write one line in My notes."),
+        el("div", { class: "panel" }, el("b", null, "5 · Think (15 min)"), "🧠 Think tab → one due scenario drill + 10 estimation-gym questions. This is the interview muscle.")));
+  }
+  function openPillar(id) { state.pillar = id; save(); search.value = ""; showTab("topics"); renderTopics(); window.scrollTo(0, 0); }
+
+  // ── TOPICS ────────────────────────────────────────────
+  let currentList = [];
+  function renderTopics() {
+    const sec = document.getElementById("tab-topics");
+    sec.innerHTML = "";
+    const lvRow = el("div", { class: "levels" }, el("b", null, "Skill level:"));
+    LEVELS.forEach(l => lvRow.append(el("button", {
+      class: "chip" + (state.level === l.id ? " active" : ""), style: "--lc:" + l.color,
+      title: l.desc, onclick: () => { state.level = l.id; save(); renderTopics(); }
+    }, el("span", { class: "dot", style: "--pc:" + l.color }),
+      "Level " + l.id + (l.id ? " (incl. " + (l.id === 1 ? "0" : "0–1") + ")" : "") + " · " + l.name + " · " + TOPICS.filter(t => t.level <= l.id).length)));
+    sec.append(lvRow);
+    sec.append(el("div", { class: "lvlinfo" }, LEVELS.filter(l => l.id <= state.level).map(l =>
+      el("div", { style: "--lc:" + l.color }, el("b", null, "L" + l.id + " · " + l.name + " (" + l.codes.length + ")"), el("br"), el("span", { class: "muted" }, l.desc)))));
+    const f = el("div", { class: "filters" });
+    const chip = (id, label, color) => el("button", {
+      class: "chip" + (state.pillar === id ? " active" : ""), style: color ? "--pc:" + color : null,
+      onclick: () => { state.pillar = id; save(); renderTopics(); }
+    }, color ? el("span", { class: "dot", style: "--pc:" + color }) : null, label);
+    f.append(chip("ALL", "All pillars"));
+    PILLARS.forEach(p => f.append(chip(p.id, p.id + " · " + p.name, p.color)));
+    const only = el("input", { type: "checkbox", id: "onlyCov" });
+    only.checked = !!state.onlyCovered;
+    only.onchange = () => { state.onlyCovered = only.checked; save(); renderTopics(); };
+    f.append(el("label", { class: "row", style: "margin-left:8px" }, only, "Only what I've covered"));
+    sec.append(f);
+
+    const q = search.value.trim().toLowerCase();
+    const list = TOPICS.filter(t =>
+      t.level <= state.level &&
+      (state.pillar === "ALL" || t.pillar === state.pillar) &&
+      (!state.onlyCovered || covered(t)) &&
+      (!q || [t.code, t.title, t.hook, t.model, t.formula, t.example, t.q].join(" ").toLowerCase().includes(q)));
+    currentList = list.map(t => t.code);
+    if (!list.length) {
+      sec.append(el("p", { class: "muted" }, state.onlyCovered && curWeek() === 0
+        ? "Nothing covered yet — the plan starts " + fmt(PLAN.start) + ". Untick 'Only what I've covered' to preview."
+        : "No topics match."));
+      return;
+    }
+    PILLARS.forEach(p => {
+      const items = list.filter(t => t.pillar === p.id).sort((a, b) => a.level - b.level);
+      if (!items.length) return;
+      const g = el("div", { class: "group" }, el("h3", null, el("span", { class: "dot", style: "--pc:" + p.color }), p.id + " — " + p.name, el("span", { class: "muted", style: "font-weight:400;font-size:13px" }, " · " + p.why)));
+      const grid = el("div", { class: "grid" });
+      items.forEach(t => grid.append(topicCard(t)));
+      g.append(grid);
+      sec.append(g);
+    });
+  }
+  function topicCard(t) {
+    const c = cardOf(t.code);
+    let badge = null;
+    if (covered(t)) badge = isDue(t) ? el("span", { class: "badge due" }, isNew(t) ? "new" : "due") : el("span", { class: "badge ok" }, "next " + fmt(c.due));
+    const lv = LEVELS[t.level];
+    return el("div", { class: "card lvl" + (covered(t) ? "" : " future"), style: pc(t) + ";--lc:" + lv.color, onclick: () => openTopic(t.code) },
+      el("div", { class: "top" }, el("span", null, el("span", { class: "code" }, t.code), " · W" + t.week, el("span", { class: "lvlpill", title: lv.name }, "L" + t.level), badge), confDots(c.conf)),
+      el("div", { class: "title" }, t.title),
+      el("div", { class: "hook" }, t.hook));
+  }
+
+  // ── TOPIC MODAL ───────────────────────────────────────
+  const overlay = document.getElementById("overlay"), modal = document.getElementById("modal");
+  let modalCode = null, modalList = [];
+  overlay.addEventListener("click", e => { if (e.target === overlay) closeModal(); });
+  function closeModal() { overlay.classList.remove("open"); modalCode = null; renderAll(); }
+  function openTopic(code, list) {
+    const t = byCode[code]; if (!t) return;
+    modalCode = code;
+    modalList = list || (currentList.includes(code) ? currentList : TOPICS.map(x => x.code));
+    const c = cardOf(code), p = pillarOf[t.pillar];
+    modal.style.cssText = pc(t);
+    modal.innerHTML = "";
+    const sec = (label, node) => node ? el("div", { class: "sec" }, el("div", { class: "lbl" }, label), node) : null;
+    const chips = codes => codes && codes.length ? el("div", null, codes.filter(x => byCode[x]).map(x =>
+      el("button", { class: "linkchip", style: pc(byCode[x]), onclick: () => openTopic(x, modalList), title: byCode[x].hook }, x + " · " + byCode[x].title))) : null;
+    const ans = el("div", { class: "answer" }, el("b", null, "Answer: "), t.a);
+    const showBtn = el("button", { onclick: () => { ans.classList.toggle("show"); showBtn.textContent = ans.classList.contains("show") ? "Hide answer" : "Show answer"; } }, "Show answer");
+    const confRow = el("div", { class: "row confbtns" }, el("span", { class: "muted" }, "My confidence:"),
+      [1, 2, 3, 4, 5].map(n => el("button", { class: c.conf === n ? "sel" : null, onclick: () => { setCard(code, { conf: n }); openTopic(code, modalList); } }, n)),
+      !covered(t) ? el("button", { onclick: () => { setCard(code, { learned: true }); openTopic(code, modalList); } }, "✓ Mark as learned early") : null);
+    const notes = el("textarea", { placeholder: "My own words, links to my notes, things I got wrong…" });
+    notes.value = c.notes || "";
+    notes.addEventListener("input", () => setCard(code, { notes: notes.value }));
+    const idx = modalList.indexOf(code);
+    const go = d => { const n = modalList[(idx + d + modalList.length) % modalList.length]; openTopic(n, modalList); };
+
+    modal.append(
+      el("div", { class: "head" }, el("span", { class: "code" }, t.code), el("h2", null, t.title),
+        el("span", { class: "lvlpill", style: "--lc:" + LEVELS[t.level].color, title: LEVELS[t.level].desc }, "L" + t.level + " · " + LEVELS[t.level].name),
+        window.openLesson ? el("button", { style: "margin-left:auto", onclick: () => { overlay.classList.remove("open"); modalCode = null; window.openLesson(code); } }, "🎓 Visual lesson") : null),
+      el("div", { class: "muted" }, p.name + " · taught in week " + t.week + " (" + fmt(weekStart(t.week)) + ")" +
+        (c.last ? " · last reviewed " + fmt(c.last) : "") + (c.due ? " · next review " + fmt(c.due) : "")),
+      el("div", { class: "hookbig" }, "💡 " + t.hook),
+      sec("Mental model", el("div", null, t.model)),
+      sec("Picture", t.diagram ? el("pre", null, t.diagram) : null),
+      el("div", { class: "two" },
+        sec("Formula", el("div", { class: "formula" }, t.formula)),
+        sec("Worked example", el("div", { class: "formula" }, t.example))),
+      sec("Classic mistake", el("div", { class: "pitfall" }, "⚠ " + t.pitfall)),
+      sec("Recall check — answer before revealing", el("div", { class: "recall" }, el("div", null, el("b", null, "Q: "), t.q), el("div", { style: "margin-top:8px" }, showBtn), ans)),
+      sec("Prove it (artifact)", el("div", null, "🛠 " + t.prove)),
+      el("div", { class: "two" },
+        sec("Rusty? Revise these first", chips(t.prereq) || el("span", { class: "muted" }, "No prerequisites")),
+        sec("Builds into", chips(usedBy[code]) || el("span", { class: "muted" }, "—"))),
+      sec("Progress", confRow),
+      sec("My notes", notes),
+      el("div", { class: "mfoot" },
+        el("button", { onclick: () => go(-1) }, "← Prev"),
+        el("span", { class: "muted" }, (idx + 1) + " / " + modalList.length + "  ·  ", el("span", { class: "kbd" }, "←"), " ", el("span", { class: "kbd" }, "→"), " navigate  ", el("span", { class: "kbd" }, "Esc"), " close"),
+        el("button", { onclick: () => go(1) }, "Next →"))
+    );
+    overlay.classList.add("open");
+    overlay.scrollTop = 0;
+  }
+
+  // ── REVIEW ────────────────────────────────────────────
+  let session = null;
+  function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+  function startSession(codes, label) {
+    if (!codes.length) { alert("Nothing to review here yet."); return; }
+    session = { queue: codes.slice(), label, revealed: false, done: 0, again: 0, total: codes.length };
+    renderReview();
+  }
+  function renderReview() {
+    const sec = document.getElementById("tab-review");
+    sec.innerHTML = "";
+    const cov = TOPICS.filter(covered);
+    if (!session) {
+      const due = cov.filter(isDue).sort((a, b) => (cardOf(a.code).due || "").localeCompare(cardOf(b.code).due || "") || a.week - b.week);
+      const weakest = cov.slice().sort((a, b) => (cardOf(a.code).conf || 0) - (cardOf(b.code).conf || 0)).slice(0, 10);
+      const pillSel = el("select", null, PILLARS.map(p => el("option", { value: p.id }, p.id + " · " + p.name)));
+      sec.append(
+        el("h2", null, "Active recall review"),
+        el("p", { class: "muted" }, "You see a question first. Answer it out loud or on paper, then reveal and rate yourself. Ratings schedule the next review on a 1 → 3 → 7 → 21 → 60 → 120-day ladder. Only covered topics appear (change 'I'm in' in the header)."),
+        cov.length === 0 ? el("div", { class: "panel" }, "No topics covered yet. The plan starts " + fmt(PLAN.start) + ". To try the review now, set 'I'm in' to a later week.") : null,
+        el("div", { class: "cards3" },
+          el("div", { class: "panel" }, el("h3", null, "📌 Due today"), el("p", { class: "muted" }, due.length + " topics (new + scheduled)"),
+            el("button", { class: "primary", onclick: () => startSession(due.map(t => t.code), "Due today") }, "Start")),
+          el("div", { class: "panel" }, el("h3", null, "🎲 Interleaved quiz"), el("p", { class: "muted" }, "10 random covered topics across pillars — best for long-term memory"),
+            el("button", { onclick: () => startSession(shuffle(cov).slice(0, 10).map(t => t.code), "Interleaved quiz") }, "Start")),
+          el("div", { class: "panel" }, el("h3", null, "🩹 Weakest 10"), el("p", { class: "muted" }, "Lowest confidence first"),
+            el("button", { onclick: () => startSession(weakest.map(t => t.code), "Weakest 10") }, "Start")),
+          el("div", { class: "panel" }, el("h3", null, "🎯 Pillar drill"), el("p", { class: "muted" }, "All covered topics of one pillar, in teaching order"),
+            el("div", { class: "row" }, pillSel, el("button", { onclick: () => startSession(cov.filter(t => t.pillar === pillSel.value).map(t => t.code), "Pillar " + pillSel.value) }, "Start")))));
+      return;
+    }
+    if (!session.queue.length) {
+      sec.append(el("div", { class: "panel flash" }, el("h2", null, "✅ Session complete — " + session.label),
+        el("p", null, session.done + " answers · " + session.again + " marked 'Again'."),
+        el("p", { class: "muted" }, "Tip: open any 'Again' topic and write one line in My notes in your own words."),
+        el("button", { class: "primary", onclick: () => { session = null; renderAll(); } }, "Back to review menu")));
+      return;
+    }
+    const t = byCode[session.queue[0]];
+    const p = pillarOf[t.pillar];
+    const box = el("div", { class: "panel flash", style: "border-top:5px solid " + p.color + ";" + pc(t) },
+      el("div", { class: "row" }, el("span", { class: "muted" }, session.label + " · " + (session.total - session.queue.length + 1) + " of " + session.total + (session.queue.length > session.total ? "+" : "")),
+        el("div", { class: "spacer" }), el("button", { onclick: () => { session = null; renderAll(); } }, "End session")),
+      el("div", { class: "row", style: "margin-top:10px" }, el("span", { class: "code" }, t.code), el("b", null, t.title), el("span", { class: "muted" }, "· " + p.name)),
+      el("div", { class: "front" }, t.q));
+    if (!session.revealed) {
+      box.append(el("p", { class: "muted" }, "Answer first, then reveal.  ", el("span", { class: "kbd" }, "Space")),
+        el("button", { class: "primary", onclick: reveal }, "Reveal answer"));
+    } else {
+      box.append(
+        el("div", { class: "sec" }, el("div", { class: "lbl" }, "Answer"), el("div", null, t.a)),
+        el("div", { class: "hookbig" }, "💡 " + t.hook),
+        el("div", { class: "two" },
+          el("div", { class: "sec" }, el("div", { class: "lbl" }, "Formula"), el("div", { class: "formula" }, t.formula)),
+          el("div", { class: "sec" }, el("div", { class: "lbl" }, "Example"), el("div", { class: "formula" }, t.example))),
+        t.diagram ? el("div", { class: "sec" }, el("pre", null, t.diagram)) : null,
+        el("button", { onclick: () => openTopic(t.code, session.queue) }, "Open full topic"),
+        el("div", { class: "ratebar" }, ["Again", "Hard", "Good", "Easy"].map((lbl, g) =>
+          el("button", { class: g === 2 ? "primary" : null, onclick: () => grade(g) }, (g + 1) + " · " + lbl,
+            el("small", null, g === 0 ? "see again now + tomorrow" : "next in " + LADDER[nextStep(t.code, g)] + " d")))));
+    }
+    sec.append(box);
+  }
+  function reveal() { if (session && !session.revealed) { session.revealed = true; renderReview(); } }
+  function grade(g) {
+    if (!session || !session.revealed) return;
+    const code = session.queue.shift();
+    rate(code, g);
+    session.done++;
+    if (g === 0) { session.again++; session.queue.push(code); }
+    session.revealed = false;
+    renderStats();
+    renderReview();
+  }
+
+  // ── FORMULAS & CALCULATORS ────────────────────────────
+  function renderFormulas() {
+    const sec = document.getElementById("tab-formulas");
+    sec.innerHTML = "";
+    const tbl = el("table", null, el("tr", null, el("th", null, "#"), el("th", null, "What"), el("th", null, "Remember")));
+    NUMBERS.forEach(([k, v], i) => tbl.append(el("tr", null, el("td", null, i + 1), el("td", null, k),
+      el("td", { class: "v mono", onclick: e => e.currentTarget.classList.toggle("shown") }, v))));
+    const quiz = el("input", { type: "checkbox" });
+    quiz.onchange = () => { tbl.classList.toggle("hideval", quiz.checked); tbl.querySelectorAll(".v").forEach(x => x.classList.remove("shown")); };
+    sec.append(el("h2", null, "Numbers to always know"),
+      el("div", { class: "row", style: "margin-bottom:8px" }, el("label", { class: "row" }, quiz, "Quiz mode — hide values (click a cell to reveal)")),
+      el("div", { class: "panel" }, tbl),
+      el("h2", { style: "margin-top:24px" }, "Calculators — predict first, then check"),
+      el("p", { class: "muted" }, "Rebuild intuition by changing one input at a time and guessing the result before you look."));
+    const grid = el("div", { class: "calcs" });
+    sec.append(grid);
+
+    const PRESET_MODELS = { "Llama-3-8B": [32, 8, 128, 8], "Llama-3-70B": [80, 8, 128, 70], "Qwen2.5-7B": [28, 4, 128, 7.6], "Llama-3.2-1B": [16, 8, 64, 1.2] };
+    const PRESET_GPUS = { "H100 SXM": [989, 3350], "A100 80GB": [312, 2039], "L4": [121, 300], "RTX 4090": [165, 1008], "Orin Nano": [0, 68], "Orin Nano Super": [0, 102] };
+
+    function calc(title, code, fields, compute, presets) {
+      const box = el("div", { class: "panel calc", style: pc(byCode[code] || TOPICS[0]) });
+      const inputs = {};
+      box.append(el("h3", null, el("span", { class: "code" }, code), " " + title));
+      if (presets) {
+        const s = el("select", null, el("option", { value: "" }, "Preset…"), Object.keys(presets.data).map(k => el("option", { value: k }, k)));
+        s.onchange = () => { if (s.value) { presets.apply(presets.data[s.value], inputs); run(); } };
+        box.append(el("label", null, "Preset", s));
+      }
+      fields.forEach(f => {
+        let inp;
+        if (f.options) { inp = el("select", null, f.options.map(([v, l]) => el("option", { value: v }, l))); inp.value = String(f.value); }
+        else inp = el("input", { type: "number", value: f.value, step: f.step || "any" });
+        inp.addEventListener("input", run);
+        inputs[f.id] = inp;
+        box.append(el("label", null, f.label, inp));
+      });
+      const out = el("div", { class: "out" });
+      box.append(out);
+      function run() {
+        const v = {}; for (const k in inputs) v[k] = parseFloat(inputs[k].value) || 0;
+        try { out.textContent = compute(v); } catch (e) { out.textContent = "—"; }
+      }
+      run();
+      grid.append(box);
+    }
+    const DT = [["2", "FP16/BF16 (2 B)"], ["1", "FP8 (1 B)"], ["0.5", "4-bit (0.5 B)"]];
+    const n1 = (x, d) => Number(x).toLocaleString(undefined, { maximumFractionDigits: d == null ? 1 : d });
+
+    calc("KV cache size", "M1", [
+      { id: "L", label: "Layers", value: 32 }, { id: "kv", label: "KV heads", value: 8 }, { id: "hd", label: "Head dim", value: 128 },
+      { id: "b", label: "KV dtype", value: 2, options: DT }, { id: "ctx", label: "Tokens per session", value: 8192 }, { id: "n", label: "Concurrent sessions", value: 32 }
+    ], v => {
+      const per = 2 * v.L * v.kv * v.hd * v.b;
+      const sess = per * v.ctx / 2 ** 30;
+      return "per token : " + n1(per / 1024) + " KiB\nper session: " + n1(sess, 2) + " GiB\ntotal     : " + n1(sess * v.n, 1) + " GiB";
+    }, { data: PRESET_MODELS, apply: (p, i) => { i.L.value = p[0]; i.kv.value = p[1]; i.hd.value = p[2]; } });
+
+    calc("Decode speed ceiling (batch 1)", "H2", [
+      { id: "P", label: "Params (billions)", value: 8 }, { id: "b", label: "Weight dtype", value: 2, options: DT }, { id: "bw", label: "Memory BW (GB/s)", value: 3350 }
+    ], v => {
+      const gb = v.P * v.b;
+      const tps = v.bw / gb;
+      return "weights   : " + n1(gb) + " GB\nceiling   : " + n1(tps, 0) + " tok/s\nrealistic : " + n1(tps * 0.6, 0) + "–" + n1(tps * 0.8, 0) + " tok/s\nTPOT floor: " + n1(1000 / tps, 2) + " ms";
+    }, { data: PRESET_GPUS, apply: (p, i) => { i.bw.value = p[1]; } });
+
+    calc("Roofline: what limits my kernel?", "H1", [
+      { id: "pk", label: "Peak TFLOP/s", value: 989 }, { id: "bw", label: "Bandwidth (TB/s)", value: 3.35 }, { id: "ai", label: "Arithmetic intensity (FLOP/B)", value: 20 }
+    ], v => {
+      const ridge = v.pk / v.bw, att = Math.min(v.pk, v.bw * v.ai);
+      return "ridge     : " + n1(ridge, 0) + " FLOP/B\nattainable: " + n1(att, 1) + " TFLOP/s (" + n1(100 * att / v.pk, 0) + "% of peak)\nbound     : " + (v.ai < ridge ? "MEMORY — reduce bytes or raise reuse" : "COMPUTE — use faster math (FP8, tensor cores)");
+    }, { data: Object.fromEntries(Object.entries(PRESET_GPUS).filter(([, x]) => x[0] > 0)), apply: (p, i) => { i.pk.value = p[0]; i.bw.value = p[1] / 1000; } });
+
+    calc("Prefill time estimate", "F6", [
+      { id: "P", label: "Params (billions)", value: 8 }, { id: "T", label: "Prompt tokens", value: 2000 }, { id: "f", label: "Effective TFLOP/s", value: 600 }
+    ], v => {
+      const fl = 2 * v.P * 1e9 * v.T;
+      return "FLOPs     : " + n1(fl / 1e12, 1) + " TFLOP\nprefill   : " + n1(1000 * fl / (v.f * 1e12), 1) + " ms (≈ TTFT without queueing)";
+    });
+
+    calc("GPU memory budget", "M7", [
+      { id: "mem", label: "GPU memory (GB)", value: 80 }, { id: "u", label: "Utilization", value: 0.9, step: 0.05 }, { id: "P", label: "Params (billions)", value: 8 },
+      { id: "b", label: "Weight dtype", value: 2, options: DT }, { id: "act", label: "Activations + overhead (GB)", value: 4 }, { id: "kvt", label: "KV KiB per token", value: 128 }
+    ], v => {
+      const kv = v.mem * v.u - v.P * v.b - v.act;
+      return "KV pool   : " + n1(kv) + " GB\ntokens    : " + (kv > 0 ? n1(kv * 1e9 / (v.kvt * 1024), 0) : "does not fit") + "\n8K sessions: " + (kv > 0 ? n1(kv * 1e9 / (v.kvt * 1024 * 8192), 0) : 0);
+    });
+
+    calc("Cost per million tokens", "P5", [
+      { id: "h", label: "$ per GPU-hour", value: 3 }, { id: "tps", label: "Tokens/s per GPU (at SLO)", value: 2500 }
+    ], v => "$/M tokens: $" + n1(v.h / (v.tps * 3600) * 1e6, 3) + "\nper day    : " + n1(v.tps * 86400 / 1e6, 1) + " M tokens per GPU");
+
+    calc("Speculative decoding", "S6", [
+      { id: "a", label: "Acceptance rate α (0–1)", value: 0.8, step: 0.05 }, { id: "k", label: "Draft tokens k", value: 4 }
+    ], v => {
+      const e = v.a >= 1 ? v.k + 1 : (1 - Math.pow(v.a, v.k + 1)) / (1 - v.a);
+      return "tokens per target step: " + n1(e, 2) + "\n(upper bound on speedup before draft and verify costs)";
+    });
+
+    calc("Capacity (Little's law)", "P6", [
+      { id: "r", label: "Arrivals (req/s)", value: 20 }, { id: "e2e", label: "E2E latency (s)", value: 10 }, { id: "out", label: "Output tokens per request", value: 400 },
+      { id: "g", label: "Tokens/s per GPU at SLO", value: 2500 }, { id: "hr", label: "Headroom ×", value: 1.3, step: 0.1 }
+    ], v => {
+      const conc = v.r * v.e2e, demand = v.r * v.out;
+      return "concurrent: " + n1(conc, 0) + " sessions\ndemand    : " + n1(demand, 0) + " output tok/s\nGPUs      : " + n1(Math.ceil(demand / v.g * v.hr), 0);
+    });
+  }
+
+  // ── TIMELINE ──────────────────────────────────────────
+  function renderTimeline() {
+    const sec = document.getElementById("tab-timeline");
+    sec.innerHTML = "";
+    sec.append(el("h2", null, PLAN.title + " — " + PLAN.weeks + " weeks from " + fmt(PLAN.start)),
+      el("p", { class: "muted" }, "~" + PLAN.hoursPerWeek + " h/week. Click a topic to open it; tick a week when its build is done."));
+    let lastStage = "";
+    const cw = curWeek();
+    SCHEDULE.forEach(s => {
+      if (s.stage !== lastStage) { sec.append(el("div", { class: "stagehdr" }, s.stage)); lastStage = s.stage; }
+      const done = el("input", { type: "checkbox", title: "Build done" });
+      done.checked = !!state.weeksDone[s.w];
+      done.onchange = () => { state.weeksDone[s.w] = done.checked; save(); };
+      sec.append(el("div", { class: "wk" + (s.w === cw ? " current" : s.w < cw ? " past" : "") },
+        el("b", null, "W" + s.w, s.checkpoint ? el("span", { class: "ck" }, s.checkpoint) : null),
+        el("span", { class: "muted" }, fmt(weekStart(s.w)) + " – " + fmt(addDays(6, weekStart(s.w)))),
+        el("div", null,
+          el("div", null, s.topics.length ? s.topics.map(c => el("button", { class: "linkchip", style: pc(byCode[c]) + ";--lc:" + LEVELS[byCode[c].level].color, onclick: () => openTopic(c, s.topics), title: byCode[c].hook }, el("span", { class: "lvlpill", style: "margin:0 6px 0 0" }, "L" + byCode[c].level), c + " · " + byCode[c].title)) : el("span", { class: "muted" }, "Project / interview week")),
+          el("div", { class: "muted", style: "font-size:13px;margin-top:4px" }, "🛠 " + s.build)),
+        done));
+    });
+  }
+
+  // ── PRINT ─────────────────────────────────────────────
+  function buildPrint() {
+    const area = document.getElementById("printArea");
+    area.innerHTML = "";
+    let list = TOPICS.filter(covered);
+    if (!list.length) list = TOPICS;
+    area.append(el("h1", { style: "font-size:16px" }, "Inference cheat sheet — up to week " + curWeek() + " (" + today() + ")"));
+    PILLARS.forEach(p => {
+      const items = list.filter(t => t.pillar === p.id);
+      if (!items.length) return;
+      area.append(el("h2", null, p.id + " — " + p.name));
+      const cols = el("div", { class: "cols" });
+      items.forEach(t => cols.append(el("div", { class: "pc", style: pc(t) }, el("b", null, t.code + " " + t.title + ": "), t.hook, el("pre", null, t.formula))));
+      area.append(cols);
+    });
+  }
+
+  // ── keyboard ──────────────────────────────────────────
+  document.addEventListener("keydown", e => {
+    const typing = /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName);
+    if (overlay.classList.contains("open")) {
+      if (e.key === "Escape") closeModal();
+      if (typing) return;
+      const idx = modalList.indexOf(modalCode);
+      if (e.key === "ArrowRight") openTopic(modalList[(idx + 1) % modalList.length], modalList);
+      if (e.key === "ArrowLeft") openTopic(modalList[(idx - 1 + modalList.length) % modalList.length], modalList);
+      return;
+    }
+    if (typing) return;
+    if (e.key === "/") { e.preventDefault(); search.focus(); return; }
+    if (activeTab === "review" && session) {
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); reveal(); }
+      if (["1", "2", "3", "4"].includes(e.key)) grade(Number(e.key) - 1);
+    }
+  });
+
+  function renderAll() { renderStats(); renderMap(); renderTopics(); renderReview(); renderFormulas(); renderTimeline(); }
+  window.openTopic = code => openTopic(code);
+  window.hub = { state: () => state, save, today, addDays, el, topic: code => byCode[code], showTab, openTopic, fmt, refresh: () => { renderStats(); if (activeTab === "map") renderMap(); } };
+  applyTheme();
+  buildWeekSel();
+  renderAll();
+})();
+</script>
+<script src="walkthrough.js"></script>
+<script src="thinking.js"></script>
+<script src="design-method.js"></script>
+<script src="design-course-1.js"></script>
+<script src="design-course-2.js"></script>
+<script src="design-course-3.js"></script>
+<script src="design.js"></script>
+<script src="learn-kit.js"></script>
+<script src="lessons-F.js"></script>
+<script src="lessons-F2.js"></script>
+<script src="lessons-H.js"></script>
+<script src="lessons-H2.js"></script>
+<script src="lessons-M.js"></script>
+<script src="lessons-S.js"></script>
+<script src="lessons-S2.js"></script>
+<script src="lessons-Q.js"></script>
+<script src="lessons-K.js"></script>
+<script src="lessons-D.js"></script>
+<script src="lessons-P.js"></script>
+<script src="lessons-AX.js"></script>
+<script src="lessons-O.js"></script>
+<script src="learn-depth.js"></script>
+<script src="learn-flow.js"></script>
+<script src="flow-F.js"></script>
+<script src="flow-HM.js"></script>
+<script src="flow-SQ.js"></script>
+<script src="flow-KD.js"></script>
+<script src="flow-PEAXO.js"></script>
+<script src="learn-refs.js"></script>
+<script src="learn.js"></script>
+</body>
+</html>
