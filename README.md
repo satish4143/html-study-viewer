@@ -1,12 +1,12 @@
 # HTML Study Viewer (Android)
 
-A native Android wrapper around WebView for browsing local HTML study projects. It uses Android's Storage Access Framework folder picker and serves files from the selected folder under a stable HTTPS origin (`https://study.local/`). This allows classic relative `<script src="...">`, CSS, images, fonts, and Web Storage to work together without granting broad filesystem access.
+A native Android wrapper around WebView for browsing HTML study projects. The updated sample project is bundled in the app and opens by default. Tap **Open folder** to use a different local project; the selected folder is remembered. The app serves project files under a stable HTTPS origin (`https://study.local/`), allowing relative scripts, CSS, images, fonts, and Web Storage without broad filesystem access.
 
 ## Open your study project
 1. Install/build the app.
-2. Tap **Open folder**.
-3. Select the folder that directly contains `index.html` (for the supplied sample, select `sample-project`).
-4. Keep the folder permission when Android asks. The app remembers the selection.
+2. The bundled sample opens automatically. Use the in-page lesson tabs to switch between Learn, Practice, and More; tap **Focus** to hide the Android and page navigation while reading.
+3. To use another project, tap **Open folder**.
+4. Select the folder that directly contains `index.html` and keep the folder permission when Android asks. The app remembers the selection; tap **Use sample** to return to the bundled project.
 
 ## Build an APK
 Every push to `main` and every manually dispatched Android workflow run builds a debug APK with GitHub Actions. Download `app-debug.apk` from the run's **Artifacts** section.
@@ -21,7 +21,8 @@ To build locally:
 Minimum Android version: Android 8.0 (API 26).
 
 ## Notes
-- The app deliberately disables direct `file://` access and maps only files inside the user-selected folder.
+- The app deliberately disables direct `file://` access; custom-project requests are mapped only within the user-selected folder.
+- The bundled sample files are read from the repository's `sample-project` directory at build time.
 - JavaScript and DOM storage are enabled. Local study progress saved with `localStorage` is retained for the app's WebView origin.
 - External HTTP/HTTPS links open outside the viewer. Local links stay inside it.
 - The selected folder must contain `index.html` at its top level. Relative paths and nested folders are supported.

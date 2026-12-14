@@ -4,6 +4,12 @@ android {
     namespace 'com.example.htmlstudyviewer'
     compileSdk 35
 
+    sourceSets {
+        main {
+            assets.srcDir("../sample-project")
+        }
+    }
+
     defaultConfig {
         applicationId 'com.example.htmlstudyviewer'
         minSdk 26
