@@ -22,6 +22,7 @@
     const L = s.learn;
     L.done = L.done || {}; L.pos = L.pos || {}; L.quiz = L.quiz || {};
     L.view = L.view || "map";
+    L.lessonPage = L.lessonPage || "learn";
     return L;
   }
   const persist = () => { save(); if (H.refresh) H.refresh(); };
@@ -181,6 +182,19 @@
   const css = `
   .ln-sub{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px;align-items:center}
   .ln-sub button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .ln-current{margin-left:auto;color:var(--muted);font-size:13px;font-weight:600}
+  .ln-pages{display:flex;gap:6px;margin:8px 0 14px;padding:4px;background:var(--panel2);border-radius:10px}
+  .ln-pages button{flex:1;min-height:44px}
+  .ln-pages button.on{background:var(--accent);border-color:var(--accent);color:#fff}
+  .ln-disclosure{background:var(--panel);border:1px solid var(--border);border-radius:10px;margin:10px 0}
+  .ln-disclosure>summary{cursor:pointer;min-height:44px;padding:11px 14px;font-weight:600}
+  .ln-disclosure-body{padding:0 14px 14px}
+  .ln-overview .ln-goals{margin-bottom:0}
+  .ln-more-actions{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  body.focus-mode .hubbar h1,body.focus-mode #menuToggle{display:none}
+  body.focus-mode .hubbar{justify-content:flex-end}
+  body.focus-mode #hubPanel{display:none!important}
+  body.focus-mode #tab-learn>:not(.ln-head):not(.ln-player){display:none!important}
   .ln-how{border-left:4px solid var(--accent);background:var(--panel2);padding:8px 14px;border-radius:6px;margin-bottom:14px;font-size:14px}
   .ln-top{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:14px;margin-bottom:16px}
   @media (max-width:900px){.ln-top{grid-template-columns:1fr}}
@@ -274,7 +288,16 @@
   // Same storage as the Revision card's "My notes", so both places show the same text.
   const hdr = document.querySelector("header");
   const notesBtn = el("button", { id: "notesBtn", title: "Notes for the open lesson (saved in this browser)", hidden: "hidden" }, "📝 Notes");
-  hdr.insertBefore(notesBtn, document.getElementById("themeBtn"));
+  const themeBtn = document.getElementById("themeBtn");
+  themeBtn.parentNode.insertBefore(notesBtn, themeBtn);
+  const focusBtn = document.getElementById("focusBtn");
+  function setFocusMode(enabled) {
+    document.body.classList.toggle("focus-mode", enabled);
+    if (enabled) { H.closeMenu(); setNotesOpen(false); }
+    focusBtn.textContent = enabled ? "Exit focus" : "Focus";
+    focusBtn.setAttribute("aria-pressed", String(enabled));
+  }
+  focusBtn.addEventListener("click", () => setFocusMode(!document.body.classList.contains("focus-mode")));
   const nTitle = el("b"), nStat = el("span"), nCount = el("span");
   const nTa = el("textarea", { placeholder: "My own words, what I got wrong, questions to revisit… (saved automatically)" });
   const nClose = el("button", { title: "Close (Esc)", onclick: () => setNotesOpen(false) }, "✕");
@@ -300,6 +323,9 @@
   function syncNotes() {
     const L = store();
     const show = root.classList.contains("active") && L.view === "lesson" && !!L.cur && !!byCode[L.cur];
+    const canFocus = show && L.lessonPage === "learn";
+    focusBtn.hidden = !canFocus;
+    if (!canFocus && document.body.classList.contains("focus-mode")) setFocusMode(false);
     notesBtn.hidden = !show;
     if (!show) { nPanel.hidden = true; return; }
     nCode = L.cur;
@@ -333,9 +359,16 @@
     root.innerHTML = "";
     const sub = el("div", { class: "ln-sub" });
     const tab = (id, label) => sub.append(el("button", { class: L.view === id ? "on" : null, onclick: () => { L.view = id; save(); render(); } }, label));
-    tab("map", "🗺 Day map");
-    tab("library", "📖 Lesson library");
-    if (L.cur) tab("lesson", "▶ " + L.cur + " · " + byCode[L.cur].title);
+    if (L.view === "lesson" && L.cur) {
+      sub.append(
+        el("button", { onclick: () => { L.view = "library"; save(); render(); } }, "← Lesson library"),
+        el("span", { class: "ln-current", "aria-current": "page" }, L.cur + " · " + byCode[L.cur].title)
+      );
+    } else {
+      tab("map", "🗺 Day map");
+      tab("library", "📖 Lesson library");
+      if (L.cur) tab("lesson", "▶ " + L.cur + " · " + byCode[L.cur].title);
+    }
     root.append(sub);
     if (L.view === "lesson" && L.cur) renderLesson(L.cur);
     else if (L.view === "library") renderLibrary();
@@ -497,49 +530,170 @@
     const L = store();
     const t = byCode[code], les = lessonOf(code), p = pillarOf[t.pillar], lv = LEVELS[t.level];
     const idx = ROUTE.indexOf(code);
-    const nav = el("div", { class: "ln-nav" },
-      el("button", { onclick: () => { L.view = "map"; save(); render(); } }, "← Day map"),
-      idx > 0 ? el("button", { onclick: () => openLesson(ROUTE[idx - 1]) }, "◀ " + ROUTE[idx - 1]) : null,
-      idx >= 0 && idx < ROUTE.length - 1 ? el("button", { onclick: () => openLesson(ROUTE[idx + 1]) }, ROUTE[idx + 1] + " ▶") : null,
-      el("button", { onclick: () => H.openTopic(code) }, "📇 Revision card"));
-    root.append(nav);
+    const page = L.lessonPage || "learn";
+    const showPage = name => {
+      L.lessonPage = name;
+      save();
+      render();
+      window.scrollTo(0, 0);
+    };
+    const pageNav = el("div", { class: "ln-pages", role: "tablist", "aria-label": "Lesson sections" });
+    [["learn", "Learn"], ["practice", "Practice"], ["more", "More"]].forEach(([id, label]) => {
+      pageNav.append(el("button", {
+        class: page === id ? "on" : null,
+        role: "tab",
+        "aria-selected": String(page === id),
+        onclick: () => showPage(id)
+      }, label));
+    });
     const chip = c => el("button", { class: "ln-chip" + (L.done[c] ? " done" : ""), style: "--lc:" + lvColor(c), onclick: () => openLesson(c), title: byCode[c].title }, c + " " + byCode[c].title);
-    put(root, el("div", { class: "ln-head", style: "--pc:" + p.color },
+    const head = el("div", { class: "ln-head", style: "--pc:" + p.color },
       el("span", { class: "ln-code" }, code), el("h2", null, t.title),
-      el("span", { class: "lvlpill", style: "--lc:" + lv.color }, "L" + t.level + " · " + lv.name)),
-      el("div", { class: "ln-meta" }, p.name + " · ~" + les.min + " min · planned " + (PLANNED[code] ? fmtDay(PLANNED[code]) : "W" + t.week) +
-        (les.auto ? " · summary lesson (built from the topic card)" : " · " + les.frames.length + " frames")),
-      (t.prereq || []).length ? el("div", { class: "ln-chain" }, el("span", { class: "ln-meta" }, "Before this:"), t.prereq.map(chip)) : null,
-      (unlocks[code] || []).length ? el("div", { class: "ln-chain" }, el("span", { class: "ln-meta" }, "This unlocks:"), unlocks[code].map(chip)) : null,
-      el("div", { class: "ln-goals" }, el("b", null, "After this lesson you can:"), el("ul", null, les.goals.map(g => el("li", null, g)))));
-    root.append(whereToLearn(code, les));
+      el("span", { class: "lvlpill", style: "--lc:" + lv.color }, "L" + t.level + " · " + lv.name));
+    root.append(head, pageNav);
+    const overview = el("details", { class: "ln-disclosure ln-overview" },
+      el("summary", null, "Lesson overview · goals & connections"),
+      el("div", { class: "ln-disclosure-body" },
+        el("div", { class: "ln-meta" }, p.name + " · ~" + les.min + " min · planned " + (PLANNED[code] ? fmtDay(PLANNED[code]) : "W" + t.week) +
+          (les.auto ? " · summary lesson (built from the topic card)" : " · " + les.frames.length + " frames")),
+        (t.prereq || []).length ? el("div", { class: "ln-chain" }, el("span", { class: "ln-meta" }, "Before this:"), t.prereq.map(chip)) : null,
+        (unlocks[code] || []).length ? el("div", { class: "ln-chain" }, el("span", { class: "ln-meta" }, "This unlocks:"), unlocks[code].map(chip)) : null,
+        el("div", { class: "ln-goals" }, el("b", null, "After this lesson you can:"), el("ul", null, les.goals.map(g => el("li", null, g)))),
+        whereToLearn(code, les)));
 
-    // player
+    if (page === "practice") {
+      root.append(el("p", { class: "ln-page-intro" }, "Recall first, reveal only after you have committed to an answer, then build a small artifact."));
+      const quizSec = el("div", { class: "ln-sec" }, el("h3", null, "✅ Check yourself"));
+      const res = L.quiz[code] = L.quiz[code] || {};
+      const scoreEl = el("div", { class: "ln-meta" });
+      const updScore = () => {
+        const n = les.quiz.length, got = Object.values(res).filter(x => x === 1).length;
+        scoreEl.textContent = "Score: " + got + "/" + n + (Object.keys(res).length < n ? " (" + (n - Object.keys(res).length) + " unanswered)" : "");
+      };
+      les.quiz.forEach((q, i) => {
+        const box = el("div", { class: "ln-q" }, el("div", { html: "<b>Q" + (i + 1) + ".</b> " + q.q }));
+        const why = (ok, extra) => box.append(el("div", { class: "ln-why " + (ok ? "ok" : "bad"), html: (ok ? "✓ Correct. " : "✗ Not quite. ") + (extra || "") + (q.why || "") }));
+        const record = ok => { if (res[i] == null) { res[i] = ok ? 1 : 0; save(); updScore(); } };
+        if (q.opts) {
+          const opts = el("div", { class: "opts" });
+          q.opts.forEach((o, j) => opts.append(el("button", { html: o, onclick: () => {
+            if (opts.dataset.done) return;
+            opts.dataset.done = "1";
+            [...opts.children].forEach((b, k) => b.classList.add(k === q.a ? "right" : k === j ? "wrong" : "x"));
+            record(j === q.a); why(j === q.a);
+          } })));
+          box.append(opts);
+        } else if (q.num != null) {
+          const inp = el("input", { type: "number", step: "any", placeholder: "your answer" + (q.unit ? " (" + q.unit + ")" : ""), style: "width:200px" });
+          const b = el("button", { onclick: () => {
+            if (b.disabled || inp.value === "") return;
+            const v = Number(inp.value), ok = Math.abs(v - q.num) <= Math.abs(q.num) * q.tol + 1e-12;
+            b.disabled = true; record(ok); why(ok, "Answer: <b>" + V.f(q.num, 4) + (q.unit ? " " + q.unit : "") + "</b>. ");
+          } }, "Check");
+          inp.addEventListener("keydown", e => { if (e.key === "Enter") b.click(); });
+          box.append(el("div", { class: "row", style: "margin-top:6px" }, inp, b));
+        } else if (q.self != null) {
+          const b = el("button", { onclick: () => {
+            b.remove();
+            box.append(el("div", { class: "ln-why" }, q.self),
+              el("div", { class: "row", style: "margin-top:6px" },
+                el("button", { onclick: e => { record(true); e.target.parentNode.remove(); } }, "✓ I had it"),
+                el("button", { onclick: e => { record(false); e.target.parentNode.remove(); } }, "✗ Not yet")));
+          } }, "Answer in your head, then reveal");
+          box.append(b);
+        }
+        quizSec.append(box);
+      });
+      updScore();
+      quizSec.append(scoreEl);
+      root.append(quizSec);
+
+      const B = les.build || {};
+      const build = el("div", { class: "ln-sec" }, el("h3", null, "🛠 Build it (mini-exercise)"), el("p", { html: B.task || "" }));
+      if (B.steps && B.steps.length) build.append(el("ol", null, B.steps.map(x => el("li", { html: x }))));
+      if (B.code) build.append(el("details", null, el("summary", null, "Reference solution (try first!)"), el("pre", { class: "lk-code" }, B.code)));
+      if (B.check) build.append(el("div", { class: "lk-call ok", html: "<b>Done when:</b> " + B.check }));
+      root.append(build);
+
+      const done = !!L.done[code];
+      root.append(el("div", { class: "ln-done" },
+        el("button", { class: done ? null : "primary", onclick: () => {
+          if (L.done[code]) delete L.done[code];
+          else {
+            const n = les.quiz.length, got = Object.values(res).filter(x => x === 1).length;
+            L.done[code] = { d: today(), score: n ? got / n : null };
+            const s = H.state();
+            s.cards[code] = Object.assign({}, s.cards[code], { learned: true });
+          }
+          persist(); render();
+        } }, done ? "↺ Mark as not done" : "✓ Mark lesson complete"),
+        done ? el("span", { class: "ln-meta" }, "Completed " + L.done[code].d + (L.done[code].score != null ? " · quiz " + Math.round(100 * L.done[code].score) + "%" : "") + " · it's now in your Review queue") : null,
+        idx >= 0 && idx < ROUTE.length - 1 ? el("button", { onclick: () => openLesson(ROUTE[idx + 1]) }, "Next lesson: " + ROUTE[idx + 1] + " " + byCode[ROUTE[idx + 1]].title + " →") : null));
+      return;
+    }
+
+    if (page === "more") {
+      const actions = el("div", { class: "ln-more-actions" },
+        el("button", { onclick: () => H.openTopic(code) }, "📇 Open revision card"),
+        idx > 0 ? el("button", { onclick: () => openLesson(ROUTE[idx - 1]) }, "◀ Previous lesson") : null,
+        idx >= 0 && idx < ROUTE.length - 1 ? el("button", { onclick: () => openLesson(ROUTE[idx + 1]) }, "Next lesson ▶") : null);
+      root.append(actions, overview);
+      const disclosure = (title, node, id) => {
+        const box = el("details", { class: "ln-disclosure", id }, el("summary", null, title));
+        box.append(el("div", { class: "ln-disclosure-body" }, node));
+        return box;
+      };
+      const depth = el("section", { class: "ln-sec ln-depth", "aria-labelledby": "ln-depth-heading" },
+        el("h3", { id: "ln-depth-heading" }, "Under the hood"),
+        el("div", { class: "ln-meta" }, "Follow the numbered steps: what goes in, what changes, and what carries forward."),
+        el("ol", null, window.LEARN_DEPTH[code].map(([label, text]) => el("li", null, el("strong", null, label), el("p", null, text)))),
+        el("button", { onclick: () => showPage("practice") }, "Go to practice ↓"));
+      const depthDetails = disclosure("Under the hood · detailed explanation", depth, "more-depth");
+      const R = REFS[code] || {};
+      const sysFlow = window.renderSysFlow ? window.renderSysFlow(code, { related: i => refList(code, (R.flow || {})[i]) }) : null;
+      const modelFlow = window.renderSysFlow && les.modelFlow ? window.renderSysFlow(code, {
+        flow: les.modelFlow,
+        heading: "🧩 Inside the model — follow every vector",
+        endLabel: "Engine flow ↓",
+        related: i => refList(code, (R.model || {})[i])
+      }) : null;
+      const sysDetails = sysFlow ? disclosure("System flow · how the components work together", sysFlow.sec, "more-system-flow") : null;
+      const modelDetails = modelFlow ? disclosure("Model flow · how tensors move through the model", modelFlow.sec, "more-model-flow") : null;
+      const revealAndScroll = (details, target) => {
+        if (details) details.open = true;
+        if (target) target.scrollIntoView({ behavior: "smooth" });
+      };
+      if (sysFlow) sysFlow.onEnd = () => revealAndScroll(depthDetails, depth);
+      if (modelFlow) modelFlow.onEnd = () => sysFlow
+        ? revealAndScroll(sysDetails, sysFlow.sec)
+        : revealAndScroll(depthDetails, depth);
+      put(root,
+        modelDetails,
+        sysDetails,
+        depthDetails
+      );
+      const misc = el("div", { class: "ln-sec ln-misc" }, el("h3", null, "📚 Optional theory"));
+      const det = (title, node) => node ? el("details", null, el("summary", null, title), node) : null;
+      if (les.misc && les.misc.length) put(misc, det("Deeper notes", el("div", null, les.misc.map(x => el("p", { html: x })))));
+      put(misc,
+        det("Mental model (from the card)", t.model ? el("p", null, t.model) : null),
+        det("ASCII picture", t.diagram ? el("pre", { class: "lk-code" }, t.diagram) : null),
+        det("Formula & example", el("table", { class: "lk-kv" }, el("tr", null, el("td", null, "Formula"), el("td", null, t.formula || "–")), el("tr", null, el("td", null, "Example"), el("td", null, t.example || "–")))),
+        det("Classic pitfall", t.pitfall ? el("p", null, t.pitfall) : null),
+        det("Interview question", t.q ? el("div", null, el("p", null, el("b", null, t.q)), el("p", null, t.a)) : null),
+        det("Prove you know it", t.prove ? el("p", null, t.prove) : null));
+      root.append(disclosure("Theory, examples & reference material", misc, "more-theory"));
+      return;
+    }
+
+    root.append(overview);
     const pl = el("div", { class: "ln-player" });
     const dots = el("div", { class: "ln-dots" });
     const ft = el("div", { class: "ln-ft" }), say = el("div", { class: "ln-say" }), stage = el("div", { class: "ln-stage" });
     const mid = el("span", { class: "mid" });
     const prevB = el("button", null, "◀ Back"), playB = el("button", null, "▶ Play"), nextB = el("button", { class: "primary" }, "Next ▶");
     pl.append(dots, ft, say, stage, el("div", { class: "ln-ctl" }, prevB, el("span", null, playB, " ", mid), nextB));
-    const depth = el("section", { class: "ln-sec ln-depth", "aria-labelledby": "ln-depth-heading" },
-      el("h3", { id: "ln-depth-heading" }, "Under the hood"),
-      el("div", { class: "ln-meta" }, "Follow the numbered steps: what goes in, what changes, and what carries forward."),
-      el("ol", null, window.LEARN_DEPTH[code].map(([label, text]) => el("li", null, el("strong", null, label), el("p", null, text)))),
-      el("button", { onclick: () => quizSec.scrollIntoView({ behavior: "smooth" }) }, "Check yourself ↓"));
-    const R = REFS[code] || {};
-    const sysFlow = window.renderSysFlow ? window.renderSysFlow(code, { related: i => refList(code, (R.flow || {})[i]) }) : null;
-    const modelFlow = window.renderSysFlow && les.modelFlow ? window.renderSysFlow(code, {
-      flow: les.modelFlow,
-      heading: "🧩 Inside the model — follow every vector",
-      endLabel: "Engine flow ↓",
-      related: i => refList(code, (R.model || {})[i])
-    }) : null;
-    if (sysFlow) sysFlow.onEnd = () => depth.scrollIntoView({ behavior: "smooth" });
-    if (modelFlow) modelFlow.onEnd = () => (sysFlow ? sysFlow.sec : depth).scrollIntoView({ behavior: "smooth" });
     root.append(pl);
-    if (modelFlow) root.append(modelFlow.sec);
-    if (sysFlow) root.append(sysFlow.sec);
-    root.append(depth);
     const seen = new Set();
     player = { code, f: Math.min(L.pos[code] || 0, les.frames.length - 1), s: 0, stage, auto: null };
     const draw = () => {
@@ -557,16 +711,15 @@
           ? window.SYSFLOW[code].steps.find(step => step.why) : null;
         if (introWhy) stage.prepend(el("div", { class: "ln-think-first" }, el("b", null, "Think first: " + introWhy.why.q), el("div", null, introWhy.why.a)));
         attachFrameRefs(stage, code, les, player.f, player.s);
-        if (player.f === 0 && (modelFlow || sysFlow)) {
-          stage.append(el("button", { class: "ln-inside", type: "button", onclick: () =>
-            (modelFlow || sysFlow).sec.scrollIntoView({ behavior: "smooth" }) }, "Follow the internal system flow ↓"));
+        if (player.f === 0 && (window.SYSFLOW[code] || les.modelFlow)) {
+          stage.append(el("button", { class: "ln-inside", type: "button", onclick: () => showPage("more") }, "More explanations & diagrams ↓"));
         }
       }
       catch (e) { stage.append(el("div", { class: "lk-call warn" }, "This frame failed to draw: " + e.message)); }
       mid.textContent = n > 1 ? "step " + (player.s + 1) + "/" + n : "";
       playB.style.display = n > 1 ? "" : "none";
       prevB.disabled = player.f === 0 && player.s === 0;
-      nextB.textContent = player.s < n - 1 ? "Next step ▶" : player.f < les.frames.length - 1 ? "Next frame ▶" : modelFlow ? "Model flow ↓" : sysFlow ? "System flow ↓" : "Under the hood ↓";
+      nextB.textContent = player.s < n - 1 ? "Next step ▶" : player.f < les.frames.length - 1 ? "Next frame ▶" : "Practice questions →";
       if (L.pos[code] !== player.f) { L.pos[code] = player.f; save(); }
     };
     const go = (f, s) => { clearInterval(player.auto); player.auto = null; playB.textContent = "▶ Play"; player.f = f; player.s = s; draw(); };
@@ -574,7 +727,7 @@
       const n = les.frames[player.f].steps || 1;
       if (player.s < n - 1) { player.s++; draw(); return true; }
       if (player.f < les.frames.length - 1) { go(player.f + 1, 0); return true; }
-      (modelFlow ? modelFlow.sec : sysFlow ? sysFlow.sec : depth).scrollIntoView({ behavior: "smooth" });
+      showPage("practice");
       return false;
     };
     const prev = () => {
@@ -592,90 +745,6 @@
         if (player.s < n - 1) { player.s++; draw(); } else { clearInterval(player.auto); player.auto = null; playB.textContent = "↻ Replay"; }
       }, 1600);
     };
-
-    // quiz
-    const quizSec = el("div", { class: "ln-sec" }, el("h3", null, "✅ Check yourself"));
-    const res = L.quiz[code] = L.quiz[code] || {};
-    const scoreEl = el("div", { class: "ln-meta" });
-    const updScore = () => {
-      const n = les.quiz.length, got = Object.values(res).filter(x => x === 1).length;
-      scoreEl.textContent = "Score: " + got + "/" + n + (Object.keys(res).length < n ? " (" + (n - Object.keys(res).length) + " unanswered)" : "");
-    };
-    les.quiz.forEach((q, i) => {
-      const box = el("div", { class: "ln-q" }, el("div", { html: "<b>Q" + (i + 1) + ".</b> " + q.q }));
-      const why = (ok, extra) => box.append(el("div", { class: "ln-why " + (ok ? "ok" : "bad"), html: (ok ? "✓ Correct. " : "✗ Not quite. ") + (extra || "") + (q.why || "") }));
-      const record = ok => { if (res[i] == null) { res[i] = ok ? 1 : 0; save(); updScore(); } };
-      if (q.opts) {
-        const opts = el("div", { class: "opts" });
-        q.opts.forEach((o, j) => opts.append(el("button", { html: o, onclick: () => {
-          if (opts.dataset.done) return;
-          opts.dataset.done = "1";
-          [...opts.children].forEach((b, k) => b.classList.add(k === q.a ? "right" : k === j ? "wrong" : "x"));
-          record(j === q.a); why(j === q.a);
-        } })));
-        box.append(opts);
-      } else if (q.num != null) {
-        const inp = el("input", { type: "number", step: "any", placeholder: "your answer" + (q.unit ? " (" + q.unit + ")" : ""), style: "width:200px" });
-        const b = el("button", { onclick: () => {
-          if (b.disabled || inp.value === "") return;
-          const v = Number(inp.value), ok = Math.abs(v - q.num) <= Math.abs(q.num) * q.tol + 1e-12;
-          b.disabled = true; record(ok); why(ok, "Answer: <b>" + V.f(q.num, 4) + (q.unit ? " " + q.unit : "") + "</b>. ");
-        } }, "Check");
-        inp.addEventListener("keydown", e => { if (e.key === "Enter") b.click(); });
-        box.append(el("div", { class: "row", style: "margin-top:6px" }, inp, b));
-      } else if (q.self != null) {
-        const b = el("button", { onclick: () => {
-          b.remove();
-          box.append(el("div", { class: "ln-why" }, q.self),
-            el("div", { class: "row", style: "margin-top:6px" },
-              el("button", { onclick: e => { record(true); e.target.parentNode.remove(); } }, "✓ I had it"),
-              el("button", { onclick: e => { record(false); e.target.parentNode.remove(); } }, "✗ Not yet")));
-        } }, "Answer in your head, then reveal");
-        box.append(b);
-      }
-      quizSec.append(box);
-    });
-    updScore();
-    quizSec.append(scoreEl);
-    root.append(quizSec);
-
-    // build
-    const B = les.build || {};
-    const bs = el("div", { class: "ln-sec" }, el("h3", null, "🛠 Build it (mini-exercise)"), el("p", { html: B.task || "" }));
-    if (B.steps && B.steps.length) bs.append(el("ol", null, B.steps.map(x => el("li", { html: x }))));
-    if (B.code) bs.append(el("details", null, el("summary", null, "Reference solution (try first!)"), el("pre", { class: "lk-code" }, B.code)));
-    if (B.check) bs.append(el("div", { class: "lk-call ok", html: "<b>Done when:</b> " + B.check }));
-    root.append(bs);
-
-    // misc theory
-    const ms = el("div", { class: "ln-sec ln-misc" }, el("h3", null, "📚 Misc · theory (optional depth)"));
-    const det = (title, node) => node ? el("details", null, el("summary", null, title), node) : null;
-    if (les.misc && les.misc.length) put(ms, det("Deeper notes", el("div", null, les.misc.map(x => el("p", { html: x })))));
-    put(ms,
-      det("Mental model (from the card)", t.model ? el("p", null, t.model) : null),
-      det("ASCII picture", t.diagram ? el("pre", { class: "lk-code" }, t.diagram) : null),
-      det("Formula & example", el("table", { class: "lk-kv" }, el("tr", null, el("td", null, "Formula"), el("td", null, t.formula || "–")), el("tr", null, el("td", null, "Example"), el("td", null, t.example || "–")))),
-      det("Classic pitfall", t.pitfall ? el("p", null, t.pitfall) : null),
-      det("Interview question", t.q ? el("div", null, el("p", null, el("b", null, t.q)), el("p", null, t.a)) : null),
-      det("Prove you know it", t.prove ? el("p", null, t.prove) : null));
-    root.append(ms);
-
-    // complete
-    const done = !!L.done[code];
-    const doneBox = el("div", { class: "ln-done" },
-      el("button", { class: done ? null : "primary", onclick: () => {
-        if (L.done[code]) delete L.done[code];
-        else {
-          const n = les.quiz.length, got = Object.values(res).filter(x => x === 1).length;
-          L.done[code] = { d: today(), score: n ? got / n : null };
-          const s = H.state();
-          s.cards[code] = Object.assign({}, s.cards[code], { learned: true });
-        }
-        persist(); render();
-      } }, done ? "↺ Mark as not done" : "✓ Mark lesson complete"),
-      done ? el("span", { class: "ln-meta" }, "Completed " + L.done[code].d + (L.done[code].score != null ? " · quiz " + Math.round(100 * L.done[code].score) + "%" : "") + " · it's now in your Review queue") : null,
-      idx >= 0 && idx < ROUTE.length - 1 ? el("button", { onclick: () => openLesson(ROUTE[idx + 1]) }, "Next lesson: " + ROUTE[idx + 1] + " " + byCode[ROUTE[idx + 1]].title + " →") : null);
-    root.append(doneBox);
     draw();
     player.next = next; player.prev = prev;
   }
@@ -684,6 +753,7 @@
     if (!byCode[code]) return;
     const L = store();
     if (Number.isInteger(frame) && frame >= 0) L.pos[code] = frame;
+    L.lessonPage = "learn";
     L.cur = code; L.view = "lesson"; save();
     if (!root.classList.contains("active")) H.showTab("learn");
     render();
@@ -692,6 +762,10 @@
   window.openLesson = openLesson;
 
   document.addEventListener("keydown", e => {
+    if (e.key === "Escape" && document.body.classList.contains("focus-mode")) {
+      setFocusMode(false);
+      return;
+    }
     if (!player || !root.classList.contains("active")) return;
     if (/INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)) return;
     if (document.getElementById("overlay") && document.getElementById("overlay").classList.contains("open")) return;
