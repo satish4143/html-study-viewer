@@ -28,6 +28,9 @@ import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
+import androidx.core.graphics.Insets;
+import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowInsetsCompat;
 import androidx.documentfile.provider.DocumentFile;
 
 import java.io.InputStream;
@@ -159,7 +162,13 @@ public class MainActivity extends AppCompatActivity {
         root.addView(readingControls, new LinearLayout.LayoutParams(-1, -2));
         welcome = buildWelcome();
         root.addView(welcome, new LinearLayout.LayoutParams(-1, 0, 1));
+        ViewCompat.setOnApplyWindowInsetsListener(root, (view, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            view.setPadding(0, systemBars.top, 0, systemBars.bottom);
+            return insets;
+        });
         setContentView(root);
+        ViewCompat.requestApplyInsets(root);
     }
 
     private LinearLayout buildWelcome() {
